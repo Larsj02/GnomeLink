@@ -1,0 +1,29 @@
+[package]
+name = "gnomelink"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Lets a World of Warcraft addon and a program on the same PC talk to each other"
+
+[dependencies]
+flate2 = "1"
+minisign-verify = "0.2"
+serde_json = "1"
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Wdk_Storage_FileSystem", "Wdk_System_SystemInformation", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Storage_FileSystem",
+  "Win32_System_IO", "Win32_System_Registry", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+minisign = "0.7"
+mlua = { version = "0.10", features = ["lua51", "vendored", "send", "serialize"] }
+tempfile = "3"
+
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 3

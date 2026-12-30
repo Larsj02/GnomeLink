@@ -1,0 +1,11 @@
+## Interface: 120107, 120200, 16001, 11509, 20506, 50504, 38002
+## Title: GnomeLink Example
+## Notes: Sends your mouse position to a program and shows its picture.
+## Version: 0.1.0
+## SavedVariables: GnomeLinkExampleDB
+
+GnomeLink\Core.lua
+GnomeLink\Line.lua
+GnomeLink\Data.lua
+GnomeLink\Screen.lua
+Example.lua
