@@ -62,6 +62,8 @@ The idea of using fonts comes from the addon Twinmap Forever. No code was taken 
 - **Questions** wait for each other. An answer has room for about 22 KB of packed JSON.
 - **Every look for an answer uses up a file name**, and there are about 6000 per start of the game. So don't ask all the time;
   let the program use `ask.progress` instead, or show things in the picture.
+- **Pictures of different sizes** share the files of the largest one. `screen:SetPart(width, height)` shows only the upper left part, and with
+  `true` as third value it swaps x and y, for wide pictures in high files.
 - **Pictures** are at most 2048 x 2048. The files need about 160 MB on the disk, whatever the size.
 - **The line must be visible.** HDR, color filters and windows in front of the top left corner break the connection.
 - **Reading the screen costs one refresh of the monitor**, and all programs that do it wait in the same line. Two programs that show

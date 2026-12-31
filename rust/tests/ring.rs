@@ -191,3 +191,18 @@ fn sizes() {
     assert_eq!((gnomelink::ring::size(256, 384), gnomelink::ring::size(1, 65)), ((256, 512, 160), (64, 128, 2560)));
     assert_eq!(gnomelink::ring::size(2048, 2048).2, 20);
 }
+
+#[test]
+fn a_part_of_the_picture() {
+    let home = tempfile::tempdir().unwrap();
+    let wow = game(home.path());
+    wow.lua.load("local M = getmetatable(UIParent).__index function M.SetTexCoord(_, ...) corners = { ... } end").exec().unwrap();
+    let corners = |code: &str| {
+        wow.lua.load(format!("{code} step(0.02) step(0.02)")).exec().unwrap();
+        wow.get::<Vec<f64>>("corners")
+    };
+    assert_eq!(corners(""), [0.0, 0.0, 0.0, 0.75, 1.0, 0.0, 1.0, 0.75]);
+    assert_eq!(corners("screen:SetPart(128, 256)"), [0.0, 0.0, 0.0, 0.5, 0.5, 0.0, 0.5, 0.5]);
+    // Upper left, lower left, upper right, lower right: to the right in the game is down in the file.
+    assert_eq!(corners("screen:SetPart(384, 128, true)"), [0.0, 0.0, 0.5, 0.0, 0.0, 0.75, 0.5, 0.75]);
+}

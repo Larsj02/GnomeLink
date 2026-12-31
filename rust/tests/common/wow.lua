@@ -21,6 +21,7 @@ function M.SetDrawLayer(s, _, n) s.layer = n end
 function M.Show(s) s.shown = true end
 function M.Hide(s) s.shown = false end
 function M.SetShown(s, on) s.shown = on and true or false end
+function M.IsShown(s) return s.shown end
 function M.IsVisible(s) return s.shown and (not s.parent or s.parent:IsVisible()) end
 function M.SetTexture(s, file) s.picture = file and picture_load(file) or nil end
 function M.IsObjectLoaded(s) return s.picture ~= nil and picture_ready(s.picture) end
