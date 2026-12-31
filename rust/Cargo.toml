@@ -1,6 +1,6 @@
 [package]
 name = "gnomelink"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
 description = "Lets a World of Warcraft addon and a program on the same PC talk to each other"
