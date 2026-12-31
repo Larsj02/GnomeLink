@@ -191,6 +191,11 @@ impl Link {
         self.ring.as_ref().expect("Config::picture is missing").put(pixels);
     }
 
+    /// The next picture shows something else, maybe in another size: call it together with `SetPart` in the addon.
+    pub fn renew_picture(&self) {
+        self.ring.as_ref().expect("Config::picture is missing").renew();
+    }
+
     pub fn picture_stats(&self) -> RingStats {
         self.ring.as_ref().map(|ring| ring.stats()).unwrap_or_default()
     }

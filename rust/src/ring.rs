@@ -46,6 +46,7 @@ pub struct RingStats {
 struct State {
     picture: Arc<Vec<u8>>, // the whole file
     frame: u64, // number of that picture
+    first: u64, // those before it belong to something else
     count: Option<u16>, // what the game asked for last
     since: Instant,
     pace: f32, // seconds between two pictures of the game
@@ -124,7 +125,7 @@ impl Ring {
             spare.push(usize::from(names(&name(folder, i, "a"))? > 1));
         }
         let state = State {
-            picture: Arc::new(empty), frame: 0, count: None, since: Instant::now(), pace: 1.0 / 60.0, late: 0.03, lates: VecDeque::new(),
+            picture: Arc::new(empty), frame: 0, first: 1, count: None, since: Instant::now(), pace: 1.0 / 60.0, late: 0.03, lates: VecDeque::new(),
             refusal: None, has: vec![0; files], tried: vec![0; files], stats: RingStats { late_ms: 30.0, ..RingStats::default() },
         };
         let shared = Arc::new(Shared { folder: folder.into(), size: (width, height), files, state: Mutex::new(state), news: Condvar::new(), stop: AtomicBool::new(false) });
@@ -154,6 +155,12 @@ impl Ring {
             drop(state);
             self.shared.news.notify_one();
         }
+    }
+
+    /// The next picture shows something else, maybe in another size. Those before must not come back, not even for a moment.
+    pub fn renew(&self) {
+        let mut state = lock(&self.shared.state);
+        state.first = state.frame + 1;
     }
 
     /// The number of the picture in the line
@@ -214,9 +221,10 @@ impl State {
         let place = |n: usize| (count as usize + gone + n) % files;
         // If the farthest one was refused, the nearer ones must wait for the next picture too.
         let near = (1..=AHEAD).rev().find(|n| self.has[place(*n)] < self.frame).filter(|n| self.tried[place(*n)] < self.frame);
-        let far = || (AHEAD + 1..=AHEAD + FURTHER).find(|n| {
+        // Pictures of something else must go everywhere, sooner or later.
+        let far = || (AHEAD + 1..files - AHEAD).find(|n| {
             let has = self.has[place(*n)];
-            has < self.frame && (has == 0 || self.frame - has > OLD) && self.tried[place(*n)] < self.frame
+            has < self.frame && (has < self.first || *n <= AHEAD + FURTHER && self.frame - has > OLD) && self.tried[place(*n)] < self.frame
         });
         near.or_else(far).map(|n| (place(n), count.wrapping_add((gone + n) as u16)))
     }
@@ -291,7 +299,7 @@ mod tests {
     fn pictures_only_get_newer_along_the_ring() {
         const FILES: usize = 20;
         let mut state = State {
-            picture: Arc::default(), frame: 1, count: Some(0), since: Instant::now(), pace: 1.0, late: 0.0, lates: VecDeque::new(),
+            picture: Arc::default(), frame: 1, first: 1, count: Some(0), since: Instant::now(), pace: 1.0, late: 0.0, lates: VecDeque::new(),
             refusal: None, has: vec![0; FILES], tried: vec![0; FILES], stats: RingStats::default(),
         };
         let (mut random, mut last, mut taken, mut lead) = (1u32, 0, 0, 0);
@@ -320,5 +328,22 @@ mod tests {
             }
         }
         assert!(taken > 2000 && last + 20 > state.frame, "{taken} {last} {}", state.frame);
+    }
+
+    /// If the first picture of something new stands still, the files behind the nearest ones would keep the old thing. Only the last ones do, the game may be reading them.
+    #[test]
+    fn nothing_old_is_left_after_a_change() {
+        const FILES: usize = 40;
+        let ahead = |first: u64| {
+            let mut state = State {
+                picture: Arc::default(), frame: 101, first, count: Some(0), since: Instant::now(), pace: 1.0, late: 0.0, lates: VecDeque::new(),
+                refusal: None, has: vec![100; FILES], tried: vec![100; FILES], stats: RingStats::default(),
+            };
+            while let Some((i, _)) = state.next(FILES, Duration::ZERO) {
+                (state.tried[i], state.has[i]) = (101, 101);
+            }
+            (1..FILES).take_while(|i| state.has[*i] == 101).count()
+        };
+        assert_eq!((ahead(1), ahead(101)), (AHEAD, FILES - AHEAD - 1));
     }
 }
