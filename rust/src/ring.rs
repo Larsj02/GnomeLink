@@ -47,6 +47,7 @@ struct State {
     picture: Arc<Vec<u8>>, // the whole file
     frame: u64, // number of that picture
     first: u64, // those before it belong to something else
+    renewed: bool, // and there are such
     count: Option<u16>, // what the game asked for last
     since: Instant,
     pace: f32, // seconds between two pictures of the game
@@ -125,7 +126,7 @@ impl Ring {
             spare.push(usize::from(names(&name(folder, i, "a"))? > 1));
         }
         let state = State {
-            picture: Arc::new(empty), frame: 0, first: 1, count: None, since: Instant::now(), pace: 1.0 / 60.0, late: 0.03, lates: VecDeque::new(),
+            picture: Arc::new(empty), frame: 0, first: 1, renewed: false, count: None, since: Instant::now(), pace: 1.0 / 60.0, late: 0.03, lates: VecDeque::new(),
             refusal: None, has: vec![0; files], tried: vec![0; files], stats: RingStats { late_ms: 30.0, ..RingStats::default() },
         };
         let shared = Arc::new(Shared { folder: folder.into(), size: (width, height), files, state: Mutex::new(state), news: Condvar::new(), stop: AtomicBool::new(false) });
@@ -160,7 +161,7 @@ impl Ring {
     /// The next picture shows something else, maybe in another size. Those before must not come back, not even for a moment.
     pub fn renew(&self) {
         let mut state = lock(&self.shared.state);
-        state.first = state.frame + 1;
+        (state.first, state.renewed) = (state.frame + 1, true);
     }
 
     /// The number of the picture in the line
@@ -221,8 +222,9 @@ impl State {
         let place = |n: usize| (count as usize + gone + n) % files;
         // If the farthest one was refused, the nearer ones must wait for the next picture too.
         let near = (1..=AHEAD).rev().find(|n| self.has[place(*n)] < self.frame).filter(|n| self.tried[place(*n)] < self.frame);
-        // Pictures of something else must go everywhere, sooner or later.
-        let far = || (AHEAD + 1..files - AHEAD).find(|n| {
+        // Pictures of something else must go everywhere: after a change the game may skip many files at once. Without one this would only cost time.
+        let end = if self.renewed { files - AHEAD } else { AHEAD + FURTHER + 1 };
+        let far = || (AHEAD + 1..end).find(|n| {
             let has = self.has[place(*n)];
             has < self.frame && (has < self.first || *n <= AHEAD + FURTHER && self.frame - has > OLD) && self.tried[place(*n)] < self.frame
         });
@@ -299,7 +301,7 @@ mod tests {
     fn pictures_only_get_newer_along_the_ring() {
         const FILES: usize = 20;
         let mut state = State {
-            picture: Arc::default(), frame: 1, first: 1, count: Some(0), since: Instant::now(), pace: 1.0, late: 0.0, lates: VecDeque::new(),
+            picture: Arc::default(), frame: 1, first: 1, renewed: false, count: Some(0), since: Instant::now(), pace: 1.0, late: 0.0, lates: VecDeque::new(),
             refusal: None, has: vec![0; FILES], tried: vec![0; FILES], stats: RingStats::default(),
         };
         let (mut random, mut last, mut taken, mut lead) = (1u32, 0, 0, 0);
@@ -336,7 +338,7 @@ mod tests {
         const FILES: usize = 40;
         let ahead = |first: u64| {
             let mut state = State {
-                picture: Arc::default(), frame: 101, first, count: Some(0), since: Instant::now(), pace: 1.0, late: 0.0, lates: VecDeque::new(),
+                picture: Arc::default(), frame: 101, first, renewed: first > 1, count: Some(0), since: Instant::now(), pace: 1.0, late: 0.0, lates: VecDeque::new(),
                 refusal: None, has: vec![100; FILES], tried: vec![100; FILES], stats: RingStats::default(),
             };
             while let Some((i, _)) = state.next(FILES, Duration::ZERO) {
